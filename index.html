@@ -1,0 +1,136 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Family portfolio portal</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
+          integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD" crossorigin="anonymous" defer></script>
+  <script src="config.js" defer></script>
+  <script src="calc.js" defer></script>
+  <script src="demo.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- Sign in -->
+  <main id="login-view" class="login-wrap" hidden>
+    <form id="login-form" class="login-card" autocomplete="on">
+      <div class="brand-mark" aria-hidden="true">₹</div>
+      <h1 class="brand-name" data-brand></h1>
+      <p class="muted" data-tagline></p>
+      <label for="family-id">Family ID</label>
+      <input id="family-id" name="username" autocomplete="username" autocapitalize="characters" spellcheck="false" required>
+      <label for="password">Password</label>
+      <div class="pw-row">
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="button" id="pw-toggle" class="ghost small" aria-label="Show password">Show</button>
+      </div>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button type="submit" id="login-btn" class="primary">Sign in</button>
+      <p id="demo-hint" class="hint" hidden></p>
+      <p class="muted small" data-contact></p>
+    </form>
+  </main>
+
+  <!-- Portal -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-inline"><span class="brand-mark sm" aria-hidden="true">₹</span><span data-brand></span></div>
+        <div class="family-block">
+          <div id="family-name" class="family-name"></div>
+          <div id="as-of" class="muted small"></div>
+        </div>
+        <div class="controls">
+          <label class="ctl"><span>Member</span><select id="member-select"></select></label>
+          <label class="ctl"><span>Benchmark</span><select id="bench-select"></select></label>
+          <button id="refresh-btn" class="ghost" title="Reload latest data">Refresh</button>
+          <button id="logout-btn" class="ghost">Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div id="banner" class="banner" hidden></div>
+
+      <section class="kpis" id="kpis" aria-label="Summary"></section>
+
+      <section class="grid two">
+        <article class="card span-2">
+          <div class="card-head">
+            <h2>Portfolio growth vs benchmark</h2>
+            <p class="muted small" id="growth-sub"></p>
+          </div>
+          <div class="chart-box tall"><canvas id="growth-chart" aria-label="Portfolio value, net invested and benchmark value over time" role="img"></canvas></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head row">
+            <h2>Allocation</h2>
+            <div class="seg" id="alloc-seg" role="tablist">
+              <button data-k="assetClass" class="on">Asset class</button>
+              <button data-k="category">Category</button>
+              <button data-k="amc">AMC</button>
+              <button data-k="scheme">Fund</button>
+            </div>
+          </div>
+          <div class="alloc-wrap">
+            <div class="chart-box donut"><canvas id="alloc-chart" role="img" aria-label="Allocation"></canvas></div>
+            <ul class="legend" id="alloc-legend"></ul>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h2>By member</h2><p class="muted small">Invested vs current value</p></div>
+          <div class="chart-box"><canvas id="member-chart" role="img" aria-label="Invested and current value per member"></canvas></div>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Benchmark comparison</h2>
+          <p class="muted small">What the same amounts, on the same dates, would be worth in each benchmark today.</p>
+        </div>
+        <div class="grid two inner">
+          <div class="table-wrap"><table id="bench-table" class="tbl"></table></div>
+          <div class="chart-box"><canvas id="bench-chart" role="img" aria-label="XIRR of portfolio vs benchmarks"></canvas></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head row">
+          <div>
+            <h2>Combined holdings</h2>
+            <p class="muted small">All members combined, fund by fund. Click a column to sort.</p>
+          </div>
+          <button id="csv-btn" class="ghost small">Download CSV</button>
+        </div>
+        <div class="table-wrap"><table id="holdings-table" class="tbl sortable"></table></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Members</h2></div>
+        <div class="table-wrap"><table id="members-table" class="tbl"></table></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head row">
+          <h2>Transactions</h2>
+          <input id="tx-search" type="search" placeholder="Search fund or member" aria-label="Search transactions">
+        </div>
+        <div class="table-wrap"><table id="tx-table" class="tbl"></table></div>
+        <button id="tx-more" class="ghost small more" hidden></button>
+      </section>
+
+      <footer class="foot muted small">
+        <p>Mutual fund investments are subject to market risks. Read all scheme related documents carefully. Past performance is not a guide to future returns.</p>
+        <p>Benchmarks use index-fund NAVs as proxies (source: mfapi.in / AMFI). XIRR is annualised; figures are for information only.</p>
+      </footer>
+    </main>
+  </div>
+
+  <div id="loading" class="loading" hidden><div class="spinner" aria-hidden="true"></div><span>Loading your portfolio…</span></div>
+</body>
+</html>
