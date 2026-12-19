@@ -58,10 +58,16 @@
   }
   function loading(on) { $('#loading').hidden = !on; }
 
+  function waLink(text) { return 'https://wa.me/' + String(CFG.ADVISOR_PHONE || '').replace(/\D/g, '') + '?text=' + encodeURIComponent(text); }
+
   function initBrand() {
     document.querySelectorAll('[data-brand]').forEach(function (el) { el.textContent = CFG.BRAND_NAME || 'Family Wealth Portal'; });
     document.querySelectorAll('[data-tagline]').forEach(function (el) { el.textContent = CFG.BRAND_TAGLINE || ''; });
-    document.querySelectorAll('[data-contact]').forEach(function (el) { el.textContent = CFG.CONTACT_LINE || ''; });
+    document.querySelectorAll('[data-advisor-phone]').forEach(function (el) { el.textContent = CFG.ADVISOR_PHONE_DISPLAY || ''; });
+    document.querySelectorAll('[data-call]').forEach(function (el) { el.href = 'tel:+' + String(CFG.ADVISOR_PHONE || '').replace(/\D/g, ''); });
+    document.querySelectorAll('[data-whatsapp-help]').forEach(function (el) { el.href = waLink(CFG.WHATSAPP_HELP_TEXT || 'Hi'); });
+    var c = document.querySelector('[data-contact]');
+    if (c && CFG.ADVISOR_PHONE_DISPLAY) c.textContent = 'Need help? Call or WhatsApp ' + CFG.ADVISOR_PHONE_DISPLAY;
     document.title = CFG.BRAND_NAME || document.title;
     if (CFG.ALLOW_DEMO) {
       var h = $('#demo-hint'); h.hidden = false;
@@ -69,20 +75,71 @@
     }
   }
 
+  /* ---------------- auth screens */
+  function setMode(mode) {
+    document.querySelectorAll('#login-view [data-mode]').forEach(function (el) { el.hidden = el.dataset.mode !== mode; });
+    document.querySelectorAll('#login-view .error').forEach(function (el) { el.hidden = true; });
+    if (mode === 'forgot') {
+      var who = $('#family-id').value.trim() || $('#setup-phone').value.trim() || $('#setup-name').value.trim();
+      var text = (CFG.WHATSAPP_FORGOT_TEXT || 'Hi, I forgot my password.') + (who ? '\nMy phone / Family ID: ' + who : '');
+      document.querySelectorAll('[data-whatsapp]').forEach(function (el) { el.href = waLink(text); });
+    }
+    if (mode === 'setup' && !$('#setup-phone').value && /^[\d\s+()-]{10,}$/.test($('#family-id').value)) $('#setup-phone').value = $('#family-id').value.trim();
+    var first = document.querySelector('#login-view [data-mode="' + mode + '"] input');
+    if (first) first.focus();
+  }
+  function showError(form, msg) { var e = form.querySelector('.error'); e.textContent = msg; e.hidden = !msg; }
+  function netMsg(ex) {
+    return ex && ex.message && ex.message.indexOf('HTTP') !== 0 && ex.message !== 'Failed to fetch' ? ex.message : 'Could not reach the server. Check your connection and try again.';
+  }
+  function busy(btn, on, label) { btn.disabled = on; if (on) { btn.dataset.label = btn.textContent; btn.textContent = label; } else if (btn.dataset.label) btn.textContent = btn.dataset.label; }
+  function signedIn(res) {
+    state.token = res.token; store.set('mfp_token', res.token);
+    document.querySelectorAll('#login-view input[type=password]').forEach(function (i) { i.value = ''; });
+    setData(res.data);
+  }
+
   function onLogin(e) {
     e.preventDefault();
+    var form = $('#login-form'), btn = form.querySelector('button[type=submit]');
     var id = $('#family-id').value.trim(), pw = $('#password').value;
-    var err = $('#login-error'), btn = $('#login-btn');
-    err.hidden = true; btn.disabled = true; btn.textContent = 'Signing in…';
+    showError(form, ''); busy(btn, true, 'Signing in…');
     api({ action: 'login', familyId: id, password: pw }).then(function (res) {
       if (!res.ok) throw new Error(res.error || 'Sign in failed.');
-      state.token = res.token; store.set('mfp_token', res.token);
-      $('#password').value = '';
-      setData(res.data);
-    }).catch(function (ex) {
-      err.textContent = ex.message && ex.message.indexOf('HTTP') !== 0 && ex.message !== 'Failed to fetch' ? ex.message : 'Could not reach the server. Check your connection and try again.';
-      err.hidden = false;
-    }).then(function () { btn.disabled = false; btn.textContent = 'Sign in'; });
+      signedIn(res);
+    }).catch(function (ex) { showError(form, netMsg(ex)); })
+      .then(function () { busy(btn, false); });
+  }
+
+  function onSetup(e) {
+    e.preventDefault();
+    var form = $('#setup-form'), btn = form.querySelector('button[type=submit]');
+    var pw = $('#setup-pw').value, pw2 = $('#setup-pw2').value;
+    if (pw.length < 6) return showError(form, 'Password must be at least 6 characters.');
+    if (pw !== pw2) return showError(form, 'The two passwords don’t match.');
+    showError(form, ''); busy(btn, true, 'Setting password…');
+    api({ action: 'setup', name: $('#setup-name').value.trim(), phone: $('#setup-phone').value.trim(), password: pw }).then(function (res) {
+      if (!res.ok) throw new Error(res.error || 'Could not set the password.');
+      $('#family-id').value = $('#setup-phone').value.trim();
+      signedIn(res);
+    }).catch(function (ex) { showError(form, netMsg(ex)); })
+      .then(function () { busy(btn, false); });
+  }
+
+  function onChangePassword(e) {
+    e.preventDefault();
+    var form = $('#pw-form'), btn = form.querySelector('button[type=submit]'), ok = form.querySelector('.ok');
+    var oldPw = $('#pw-old').value, n1 = $('#pw-new').value, n2 = $('#pw-new2').value;
+    ok.hidden = true;
+    if (n1.length < 6) return showError(form, 'New password must be at least 6 characters.');
+    if (n1 !== n2) return showError(form, 'The two new passwords don’t match.');
+    showError(form, ''); busy(btn, true, 'Saving…');
+    api({ action: 'change', token: state.token, oldPassword: oldPw, newPassword: n1 }).then(function (res) {
+      if (!res.ok) { if (res.expired) { $('#pw-dialog').close(); return logout(res.error); } throw new Error(res.error || 'Could not change the password.'); }
+      form.reset(); ok.textContent = 'Password changed.'; ok.hidden = false;
+      setTimeout(function () { $('#pw-dialog').close(); ok.hidden = true; }, 1400);
+    }).catch(function (ex) { showError(form, netMsg(ex)); })
+      .then(function () { busy(btn, false); });
   }
 
   function reload() {
@@ -92,7 +149,7 @@
       if (!res.ok) { if (res.expired) return logout(res.error); throw new Error(res.error); }
       setData(res.data);
     }).catch(function (ex) {
-      if (!state.data) { show('login'); var e = $('#login-error'); e.textContent = ex.message || 'Could not load data.'; e.hidden = false; }
+      if (!state.data) { show('login'); setMode('signin'); showError($('#login-form'), netMsg(ex)); }
       else banner('Could not refresh: ' + (ex.message || 'network error'));
     }).then(function () { loading(false); });
   }
@@ -101,8 +158,8 @@
     if (state.token) api({ action: 'logout', token: state.token }).catch(function () { });
     state.token = null; state.data = null; store.del('mfp_token');
     Object.keys(charts).forEach(function (k) { charts[k].destroy(); delete charts[k]; });
-    show('login');
-    if (typeof msg === 'string' && msg) { var e = $('#login-error'); e.textContent = msg; e.hidden = false; }
+    show('login'); setMode('signin');
+    if (typeof msg === 'string' && msg) showError($('#login-form'), msg);
   }
 
   function banner(text) { var b = $('#banner'); b.textContent = text || ''; b.hidden = !text; }
@@ -359,11 +416,21 @@
   function init() {
     initBrand();
     $('#login-form').addEventListener('submit', onLogin);
-    $('#pw-toggle').addEventListener('click', function () {
-      var p = $('#password'), showIt = p.type === 'password';
-      p.type = showIt ? 'text' : 'password'; this.textContent = showIt ? 'Hide' : 'Show';
-      this.setAttribute('aria-label', showIt ? 'Hide password' : 'Show password');
+    $('#setup-form').addEventListener('submit', onSetup);
+    document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.go); }); });
+    document.querySelectorAll('.pw-toggle').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = document.getElementById(b.dataset.for), showIt = p.type === 'password';
+        p.type = showIt ? 'text' : 'password'; b.textContent = showIt ? 'Hide' : 'Show';
+        b.setAttribute('aria-label', showIt ? 'Hide password' : 'Show password');
+      });
     });
+    $('#pw-btn').addEventListener('click', function () {
+      var f = $('#pw-form'); f.reset(); showError(f, ''); f.querySelector('.ok').hidden = true;
+      $('#pw-dialog').showModal();
+    });
+    $('#pw-cancel').addEventListener('click', function () { $('#pw-dialog').close(); });
+    $('#pw-form').addEventListener('submit', onChangePassword);
     $('#logout-btn').addEventListener('click', function () { logout(); });
     $('#refresh-btn').addEventListener('click', reload);
     $('#member-select').addEventListener('change', function () { state.member = this.value; render(); });
@@ -385,7 +452,8 @@
     $('#tx-more').addEventListener('click', function () { state.txAll = !state.txAll; renderTx(state.a); });
     if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 
-    if (!window.Chart) { show('login'); var e = $('#login-error'); e.textContent = 'Could not load the chart library. Check your connection and reload.'; e.hidden = false; return; }
+    setMode('signin');
+    if (!window.Chart) { show('login'); showError($('#login-form'), 'Could not load the chart library. Check your connection and reload.'); return; }
     state.token = store.get('mfp_token');
     if (state.token) reload(); else show('login');
   }

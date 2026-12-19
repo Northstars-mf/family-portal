@@ -63,7 +63,24 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
   padding: 28px 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 0.35rem;
 }
 .login-card .brand-mark { margin-bottom: 0.5rem; }
-.login-card label { font-size: 0.85rem; font-weight: 600; margin-top: 0.6rem; }
+.login-card label, .dialog label { font-size: 0.85rem; font-weight: 600; margin-top: 0.6rem; }
+.auth-form { display: flex; flex-direction: column; gap: 0.35rem; }
+.auth-form h2 { font-size: 1.1rem; margin-top: 0.8rem; }
+.auth-form p { margin: 0; }
+.links { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 0.5rem; }
+button.link { background: none; border: 0; padding: 0.2rem 0; color: var(--accent); font-weight: 600; font-size: 0.88rem; text-decoration: underline; text-underline-offset: 3px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 8px; padding: 0.65rem 0.9rem; font-weight: 600; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); margin-top: 0.5rem; }
+.btn.small { padding: 0.3rem 0.7rem; margin-top: 0; font-size: 0.85rem; }
+.btn.whatsapp { background: #1f9e55; border-color: #1f9e55; color: #fff; }
+.btn.whatsapp:hover { background: #198a49; }
+.contact-line { margin-top: 1rem !important; text-align: center; }
+.ok { color: var(--pos); font-size: 0.88rem; }
+.help-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; color: var(--text); }
+.dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); padding: 22px; width: min(380px, calc(100vw - 32px)); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dialog h2 { margin: 0 0 0.4rem; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 0.8rem; }
+button.primary.inline { width: auto; margin-top: 0; padding: 0.5rem 1.1rem; }
 .login-card .brand-name { font-size: 1.35rem; }
 .login-card p { margin: 0; }
 .pw-row { display: flex; gap: 0.4rem; }
